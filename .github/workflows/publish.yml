@@ -6,11 +6,20 @@ name: Publish to npm
 #   (filename only, not the full .github/workflows/ path) | Environment: <blank>
 # Allow direct publishing with npm publish in the trusted publisher settings.
 # Configure at: https://www.npmjs.com/package/@turbolego/oldmilk/access
-# Do not pass NPM_TOKEN: publishing must use the workflow's OIDC identity.
+# OIDC is the default. Manual token mode is a compatibility workaround for
+# npm/cli#9969 while the registry rejects GitHub's immutable OIDC subjects.
 on:
   release:
     types: [published]
   workflow_dispatch:
+    inputs:
+      authentication:
+        description: Authentication method (token requires the NPM_TOKEN secret)
+        type: choice
+        options:
+          - oidc
+          - token
+        default: oidc
 
 permissions:
   contents: write
@@ -29,7 +38,6 @@ jobs:
         uses: actions/setup-node@v6
         with:
           node-version: '24'
-          registry-url: 'https://registry.npmjs.org'
           package-manager-cache: false
 
       # Trusted publishing requires npm 11.5.1+; setup-node's bundled npm may be older.
@@ -63,9 +71,35 @@ jobs:
           fi
 
       - name: Publish
+        env:
+          AUTHENTICATION: ${{ inputs.authentication || 'oidc' }}
+          NODE_AUTH_TOKEN: ${{ inputs.authentication == 'token' && secrets.NPM_TOKEN || '' }}
         run: |
           npm --version
+          if [ "$AUTHENTICATION" = "token" ]; then
+            if [ -z "$NODE_AUTH_TOKEN" ]; then
+              echo "::error::Token mode requires a package-scoped NPM_TOKEN repository secret."
+              exit 1
+            fi
+            npm config set '//registry.npmjs.org/:_authToken' '${NODE_AUTH_TOKEN}' --location=user
+            if ! npm whoami --registry=https://registry.npmjs.org/ >/dev/null; then
+              echo "::error::NPM_TOKEN is not accepted by npm. Replace it with a valid granular token authorized for @turbolego/oldmilk."
+              exit 1
+            fi
+          fi
           if ! npm publish --access public --loglevel verbose; then
-            echo "::error::npm publishing failed. Verify the trusted publisher for @turbolego/oldmilk: owner turbolego, repository OldMilk, workflow publish.yml, environment blank, and direct npm publish allowed. See https://www.npmjs.com/package/@turbolego/oldmilk/access"
+            echo "::error::npm publishing failed. For OIDC, check trusted publisher settings and the immutable-subject registry issue npm/cli#9969. Manual token mode requires a valid NPM_TOKEN with package publishing access. See README.md."
             exit 1
           fi
+
+      - name: Verify published version
+        run: |
+          PKG=$(node -p "require('./package.json').name")
+          for attempt in 1 2 3; do
+            if npm view "$PKG@$NEW_VERSION" version --registry=https://registry.npmjs.org/; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 3 ]; then sleep 5; fi
+          done
+          echo "::error::$PKG@$NEW_VERSION is not available from the public registry. If npm staged the release for 2FA approval, approve it on npmjs.com before rerunning."
+          exit 1

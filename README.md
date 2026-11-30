@@ -94,7 +94,7 @@ Standalone auto-initialization remains available for an unmarked canvas. `data-o
 
 The **Publish to npm** GitHub Actions workflow runs when a release is published or manually from the Actions tab. It publishes from `main`, runs the tests, and increments the patch version if that version is already on npm.
 
-Publishing uses [npm trusted publishing](https://docs.npmjs.com/trusted-publishers/) (GitHub OIDC), not the `NPM_TOKEN` secret. In the npm package's [access settings](https://www.npmjs.com/package/@turbolego/oldmilk/access), configure a GitHub Actions trusted publisher with these exact, case-sensitive values:
+Publishing defaults to [npm trusted publishing](https://docs.npmjs.com/trusted-publishers/) (GitHub OIDC), without the `NPM_TOKEN` secret. In the npm package's [access settings](https://www.npmjs.com/package/@turbolego/oldmilk/access), configure a GitHub Actions trusted publisher with these exact, case-sensitive values:
 
 - Organization or user: `turbolego`
 - Repository: `OldMilk`
@@ -102,11 +102,23 @@ Publishing uses [npm trusted publishing](https://docs.npmjs.com/trusted-publishe
 - Environment name: leave blank
 - Allowed actions: allow direct publishing with `npm publish`
 
-The workflow uses a GitHub-hosted runner, Node 24, npm 11.5.1 or later, and `id-token: write`. No local npm login or token rotation is needed for this workflow. After confirming a successful OIDC publish, revoke any obsolete npm publishing token and remove the unused GitHub `NPM_TOKEN` secret.
+The workflow uses a GitHub-hosted runner, Node 24, npm 11.5.1 or later, and `id-token: write`. It does not configure setup-node's `registry-url`, avoiding its placeholder token and misleading authentication fallback. After confirming a successful OIDC publish, revoke any obsolete npm publishing token and remove the unused GitHub `NPM_TOKEN` secret.
 
 An npm `E404` on the publish PUT can indicate rejected authorization even when the public package exists. Check the trusted publisher values and direct-publish permission; do not rename the package or repeatedly bump versions to fix authentication. A newly configured publisher must complete its first publish within npm's validation window (currently two days). Package settings require an npm maintainer and cannot be configured by editing the workflow alone.
 
 `Pending validation` is normal before the first successful OIDC publish; run the workflow to validate the configuration. If it fails, inspect the Publish step's verbose `oidc` token-exchange diagnostic, not just the final PUT error.
+
+### Immutable OIDC subject compatibility
+
+OldMilk uses GitHub's [immutable subject claims](https://github.blog/changelog/2026-04-23-immutable-subject-claims-for-github-actions-oidc-tokens/), required for repositories created after July 15, 2026. Its subject prefix includes numeric owner/repository IDs. The npm registry incompatibility reported in [npm/cli#9969](https://github.com/npm/cli/issues/9969) produces `OIDC token exchange error - package not found` even for existing packages with matching publisher settings. Updating npm or recreating a matching publisher does not address that claim-format incompatibility.
+
+Until npm supports this format, a maintainer can use the manual workflow's **authentication: token** option:
+
+1. Create a short-lived granular npm token limited to read/write access for `@turbolego/oldmilk`, with the permissions required by the package's publishing policy. Store it as the GitHub repository Actions secret `NPM_TOKEN`; never paste it into source code, issues or logs.
+2. Run **Publish to npm** on `main`, explicitly selecting `token`. The workflow checks the token before publishing; there is no automatic secret fallback on release events.
+3. If npm stages the release for 2FA approval, approve it in the npm web interface. The workflow verifies public registry availability and fails rather than claiming success for an unpublished/staged version.
+
+Token publishing does not validate the OIDC trusted publisher. Once the registry issue is fixed, select `oidc` for the first successful trusted publish and remove the workaround token. Do not disable GitHub's immutable identity protections or weaken the package's 2FA policy.
 
 ## License
 

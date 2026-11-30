@@ -14,7 +14,7 @@ on:
   workflow_dispatch:
     inputs:
       authentication:
-        description: Authentication method (token requires the NPM_TOKEN secret)
+        description: OIDC publishes directly; token stages for maintainer 2FA approval
         type: choice
         options:
           - oidc
@@ -40,7 +40,7 @@ jobs:
           node-version: '24'
           package-manager-cache: false
 
-      # Trusted publishing requires npm 11.5.1+; setup-node's bundled npm may be older.
+      # Staged publishing requires npm 11.15.0+.
       - name: Update npm
         run: npm install -g npm@latest
 
@@ -70,7 +70,8 @@ jobs:
             git push
           fi
 
-      - name: Publish
+      - name: Publish or stage package
+        id: publish
         env:
           AUTHENTICATION: ${{ inputs.authentication || 'oidc' }}
           NODE_AUTH_TOKEN: ${{ inputs.authentication == 'token' && secrets.NPM_TOKEN || '' }}
@@ -86,6 +87,12 @@ jobs:
               echo "::error::NPM_TOKEN is not accepted by npm. Replace it with a valid granular token authorized for @turbolego/oldmilk."
               exit 1
             fi
+            npm stage publish --access public --loglevel verbose
+            echo "staged=true" >> "$GITHUB_OUTPUT"
+            echo "::notice::Package submitted to npm staging, not published. A maintainer must approve it with 2FA in npmjs.com's Staged Packages tab."
+            echo "### Awaiting npm approval" >> "$GITHUB_STEP_SUMMARY"
+            echo "Version $NEW_VERSION was submitted to npm staging. Review and approve it with 2FA in npmjs.com's **Staged Packages** tab. This run does not publish it publicly or validate the OIDC trusted publisher." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
           fi
           if ! npm publish --access public --loglevel verbose; then
             echo "::error::npm publishing failed. For OIDC, check trusted publisher settings and the immutable-subject registry issue npm/cli#9969. Manual token mode requires a valid NPM_TOKEN with package publishing access. See README.md."
@@ -93,6 +100,7 @@ jobs:
           fi
 
       - name: Verify published version
+        if: steps.publish.outputs.staged != 'true'
         run: |
           PKG=$(node -p "require('./package.json').name")
           for attempt in 1 2 3; do

@@ -115,8 +115,10 @@ OldMilk uses GitHub's [immutable subject claims](https://github.blog/changelog/2
 Until npm supports this format, a maintainer can use the manual workflow's **authentication: token** option:
 
 1. Create a short-lived granular npm token limited to read/write access for `@turbolego/oldmilk`, with the permissions required by the package's publishing policy. Store it as the GitHub repository Actions secret `NPM_TOKEN`; never paste it into source code, issues or logs.
-2. Run **Publish to npm** on `main`, explicitly selecting `token`. The workflow checks the token before publishing; there is no automatic secret fallback on release events.
-3. If npm stages the release for 2FA approval, approve it in the npm web interface. The workflow verifies public registry availability and fails rather than claiming success for an unpublished/staged version.
+2. Run **Publish to npm** on `main`, explicitly selecting `token`. The workflow checks the token, then runs `npm stage publish`, which does not require interactive 2FA. There is no automatic secret fallback on release events.
+3. Sign in to npmjs.com, open **Staged Packages**, review the submitted version and click **Approve**, completing 2FA. Staging is not public publication: the workflow summary explicitly reports **Awaiting npm approval**, and public-version verification is skipped for this intentional staging path. Verify the approved version with `npm view @turbolego/oldmilk@0.1.3 version` (substitute the staged version).
+
+A token that passes `npm whoami` but fails direct publishing with `EOTP` is valid for authentication; the publishing operation requires maintainer approval. Do not rotate that token again merely because of `EOTP`, put an OTP in a repository secret, or disable 2FA. See npm's [staged publishing documentation](https://docs.npmjs.com/staged-publishing/).
 
 Token publishing does not validate the OIDC trusted publisher. Once the registry issue is fixed, select `oidc` for the first successful trusted publish and remove the workaround token. Do not disable GitHub's immutable identity protections or weaken the package's 2FA policy.
 

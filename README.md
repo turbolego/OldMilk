@@ -106,6 +106,8 @@ The workflow uses a GitHub-hosted runner, Node 24, npm 11.5.1 or later, and `id-
 
 An npm `E404` on the publish PUT can indicate rejected authorization even when the public package exists. Check the trusted publisher values and direct-publish permission; do not rename the package or repeatedly bump versions to fix authentication. A newly configured publisher must complete its first publish within npm's validation window (currently two days). Package settings require an npm maintainer and cannot be configured by editing the workflow alone.
 
+`Pending validation` is normal before the first successful OIDC publish; run the workflow to validate the configuration. If it fails, inspect the Publish step's verbose `oidc` token-exchange diagnostic, not just the final PUT error.
+
 ## License
 
 MIT

@@ -64,7 +64,8 @@ jobs:
 
       - name: Publish
         run: |
-          if ! npm publish --access public; then
+          npm --version
+          if ! npm publish --access public --loglevel verbose; then
             echo "::error::npm publishing failed. Verify the trusted publisher for @turbolego/oldmilk: owner turbolego, repository OldMilk, workflow publish.yml, environment blank, and direct npm publish allowed. See https://www.npmjs.com/package/@turbolego/oldmilk/access"
             exit 1
           fi

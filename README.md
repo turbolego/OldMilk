@@ -90,6 +90,22 @@ Standalone auto-initialization remains available for an unmarked canvas. `data-o
 | `viz.resize(w, h)` | Update canvas dimensions |
 | `viz.isWebGL()` | `true` if running on WebGL 1; `false` if Canvas 2D fallback |
 
+## Publishing to npm
+
+The **Publish to npm** GitHub Actions workflow runs when a release is published or manually from the Actions tab. It publishes from `main`, runs the tests, and increments the patch version if that version is already on npm.
+
+Publishing uses [npm trusted publishing](https://docs.npmjs.com/trusted-publishers/) (GitHub OIDC), not the `NPM_TOKEN` secret. In the npm package's [access settings](https://www.npmjs.com/package/@turbolego/oldmilk/access), configure a GitHub Actions trusted publisher with these exact, case-sensitive values:
+
+- Organization or user: `turbolego`
+- Repository: `OldMilk`
+- Workflow filename: `publish.yml` (not the full path)
+- Environment name: leave blank
+- Allowed actions: allow direct publishing with `npm publish`
+
+The workflow uses a GitHub-hosted runner, Node 24, npm 11.5.1 or later, and `id-token: write`. No local npm login or token rotation is needed for this workflow. After confirming a successful OIDC publish, revoke any obsolete npm publishing token and remove the unused GitHub `NPM_TOKEN` secret.
+
+An npm `E404` on the publish PUT can indicate rejected authorization even when the public package exists. Check the trusted publisher values and direct-publish permission; do not rename the package or repeatedly bump versions to fix authentication. A newly configured publisher must complete its first publish within npm's validation window (currently two days). Package settings require an npm maintainer and cannot be configured by editing the workflow alone.
+
 ## License
 
 MIT

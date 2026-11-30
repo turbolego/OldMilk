@@ -6,6 +6,8 @@ Rendering uses a WebGL 1 render-to-texture feedback loop (two ping-ponged frameb
 
 Bounded perceptual responses to bass and overall band activity drive expansion, color and brightness in both renderers, plus WebGL feedback zoom. Ribbons change width and motion; stars grow and brighten on peaks. Low-level inputs remain visibly reactive without modifying the supplied band levels. The WebGL interface averages 48 CPU bands into 16 uniforms for older GPUs, and Canvas 2D ring radii remain nonnegative even with strong peaks.
 
+Bass and activity use soft-knee response curves rather than saturating at moderate input levels, preserving beat contrast for stronger host bands too. Host-specific gain, EQ and song-descriptor normalization remain the embedding player's responsibility; OldMilk does not change the supplied band data.
+
 ## Requirements
 
 - WebGL 1 (`canvas.getContext('webgl')`) — or falls back to Canvas 2D

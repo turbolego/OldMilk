@@ -221,9 +221,10 @@
         total += bandArr[level];
         if (level < 9) lowTotal += bandArr[level];
       }
-      // A perceptual curve keeps low-level inputs visibly reactive without changing the bands.
-      pulse = Math.sqrt(Math.min(1, lowTotal / 9 * 2.5));
-      activity = Math.sqrt(Math.min(1, total / BINS * 2));
+      // Soft knees preserve beat contrast even when stronger host bands exceed the old ceilings.
+      var lowMean = lowTotal / 9, mean = total / BINS;
+      pulse = Math.sqrt(2.5 * lowMean / (1 + 1.5 * lowMean));
+      activity = Math.sqrt(2 * mean / (1 + mean));
       if (useGL) {
         var bin = 0;
         for (bin = 0; bin < GL_BINS; bin++) {

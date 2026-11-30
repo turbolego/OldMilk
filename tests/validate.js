@@ -118,6 +118,8 @@ try {
   for (var b = 0; b < 9; b++) peak[b] = 0.3;
   Object.keys(pres).forEach(function (name) {
     assert.ok(brightness(name, peak, 61) > brightness(name, quiet, 61) * 1.15, name + ' must visibly react to beat peaks');
+    assert.ok(brightness(name, new Array(48).fill(0.8), 61) > brightness(name, new Array(48).fill(0.55), 61) * 1.05,
+      name + ' must still react above the old activity ceiling');
   });
   brightness('Prismatic Hourglass Tunnel', new Array(48).fill(1), Math.PI * 1.5 / (0.9 * 1.4));
   console.log('  ✓ Every Canvas 2D preset reacts safely to low and full-scale peaks');

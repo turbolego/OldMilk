@@ -4,6 +4,8 @@ ES5 + WebGL 1 Milkdrop-style music visualizer. Targets **iPad 2 / iOS 9.3.5 Safa
 
 Rendering uses a WebGL 1 render-to-texture feedback loop (two ping-ponged framebuffers): each frame warps, rotates, zooms and decays the previous frame before compositing new audio-reactive content on top, producing Milkdrop-style trails/tunnels without needing WebGL 2, an `eel` expression interpreter, or the full `.milk` preset format. Preset names are inspired by (but do not reproduce) the classic author styles cataloged in [projectM-visualizer/presets-milkdrop-original](https://github.com/projectM-visualizer/presets-milkdrop-original).
 
+Bounded perceptual responses to bass and overall band activity drive expansion, color and brightness in both renderers, plus WebGL feedback zoom. Ribbons change width and motion; stars grow and brighten on peaks. Low-level inputs remain visibly reactive without modifying the supplied band levels. The WebGL interface averages 48 CPU bands into 16 uniforms for older GPUs, and Canvas 2D ring radii remain nonnegative even with strong peaks.
+
 ## Requirements
 
 - WebGL 1 (`canvas.getContext('webgl')`) — or falls back to Canvas 2D
@@ -18,6 +20,13 @@ Rendering uses a WebGL 1 render-to-texture feedback loop (two ping-ponged frameb
 
 ## Quick start
 
+For a player that owns its render loop, mark the canvas before loading the script:
+
+```html
+<canvas id="viz" data-oldmilk-manual="1"></canvas>
+<script src="src/oldmilk.js"></script>
+```
+
 ```js
 var canvas = document.getElementById('viz');
 var viz = OldMilk.createVisualizer(canvas, { width: 640, height: 280 });
@@ -25,10 +34,23 @@ var viz = OldMilk.createVisualizer(canvas, { width: 640, height: 280 });
 // optional: connect real Web Audio (AnalyserNode)
 viz.setAudioSource(analyser);  // or null for synthetic mode
 
-viz.loadPreset('Geiss - Blue Fusion');
+viz.loadPreset('Prismatic Hourglass Tunnel');
 function loop() { viz.render(); requestAnimationFrame(loop); }
 requestAnimationFrame(loop);
 ```
+
+### Host-provided visualization data
+
+```js
+viz.setBands([0.6, 0.3, 0.1]); // Resampled to 48 bands, low to high, clamped to 0..1
+viz.render(61.25);             // Playback position in seconds
+viz.clear();                   // Clear the visible frame and feedback trails
+viz.setBands(null);            // Restore the analyser, or synthetic mode if none is connected
+```
+
+Call `setBands` and `render(positionSeconds)` from the host's single animation loop. Stop rendering while paused, and use `clear()` when changing tracks. Supplied bands take priority over an attached analyser; they may be generated from server-side song descriptors or measured locally from permitted audio. OldMilk does not fetch Spotify/provider data or claim that generated bands are measured audio.
+
+Standalone auto-initialization remains available for an unmarked canvas. `data-oldmilk-manual="1"` disables it for that canvas, including when initialization happens asynchronously. Explicitly created instances are also marked to avoid duplicate initialization.
 
 ## Presets
 
@@ -36,13 +58,13 @@ requestAnimationFrame(loop);
 
 | Name | Hue | Wave | Bars | Speed | Zoom | Rot | Warp | Decay |
 |---|---|---|---|---|---|---|---|---|
-| `Geiss - Blue Fusion` | 0.62 | 0.35 | 0.5 | 0.9 | 0.985 | 0.010 | 0.4 | 0.94 |
-| `Geiss - Spiky` | 0.05 | 0.15 | 1.0 | 1.3 | 0.970 | -0.020 | 0.6 | 0.90 |
-| `Flexi - Hypno` | 0.85 | 0.6 | 0.5 | 0.6 | 1.015 | 0.030 | 0.5 | 0.95 |
-| `Mercury - Wave` | 0.45 | 1.0 | 0.1 | 0.7 | 0.995 | 0.005 | 0.2 | 0.97 |
-| `Euphoric - Lights` | 0.90 | 0.4 | 0.9 | 1.1 | 0.980 | -0.015 | 0.45 | 0.92 |
-| `Martin - Tunnel Vision` | 0.55 | 0.2 | 0.3 | 0.8 | 0.960 | 0.000 | 0.15 | 0.90 |
-| `Aderrasi - Starfield` | 0.15 | 0.1 | 0.2 | 1.0 | 0.920 | 0.008 | 0.10 | 0.88 |
+| `Prismatic Hourglass Tunnel` | 0.62 | 0.45 | 0.25 | 0.9 | 0.985 | 0.010 | 0.65 | 0.94 |
+| `Prismatic Foldwheel` | 0.76 | 0.25 | 0.25 | 0.65 | 0.995 | 0.018 | 0.45 | 0.93 |
+| `Interleaved Ribbons` | 0.48 | 1.0 | 0.12 | 0.75 | 1.000 | 0.000 | 0.25 | 0.96 |
+| `Radial Spectrum` | 0.58 | 0.15 | 1.0 | 0.55 | 0.990 | 0.008 | 0.15 | 0.92 |
+| `Stellar Wake` | 0.12 | 0.10 | 0.20 | 1.20 | 0.975 | 0.004 | 0.35 | 0.90 |
+| `Resonant Plasma` | 0.90 | 0.35 | 0.10 | 0.50 | 1.005 | -0.012 | 0.30 | 0.95 |
+| `Spiral Vortex` | 0.68 | 0.30 | 0.20 | 0.80 | 0.982 | 0.022 | 0.55 | 0.94 |
 
 ## Demo audio
 
@@ -59,8 +81,10 @@ requestAnimationFrame(loop);
 | Method | Description |
 |---|---|
 | `viz.setAudioSource(node)` | Set Web Audio `AnalyserNode` (or `null` for synthetic) |
+| `viz.setBands(levels)` | Set host-provided 0..1 band levels; `null` releases the override |
 | `viz.loadPreset(name)` | Activate a preset by name; returns `true` if found |
-| `viz.render()` | Draw one frame to the canvas |
+| `viz.render(timeSec)` | Draw at explicit host time; omit the argument to advance by 16 ms |
+| `viz.clear()` | Paint the canvas and both WebGL feedback buffers black |
 | `viz.resize(w, h)` | Update canvas dimensions |
 | `viz.isWebGL()` | `true` if running on WebGL 1; `false` if Canvas 2D fallback |
 
